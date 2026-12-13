@@ -1,73 +1,63 @@
 ---
 name: using-gosx-build
 description: |
-  Use this skill when working with the GoSX CLI, project scaffolding, dev
-  server, hot reload, compile/check/render/fmt, production builds, static
-  export, TinyGo runtime output, performance budgets, visual regression,
-  desktop packaging, offline bundles, MSIX, assets planning, or route runtime
-  size inspection.
+  Covers the `gosx` command-line tool: `gosx init` scaffolds, the hot-reload
+  dev server, checking and formatting `.gsx`, production builds and how they
+  choose a WASM runtime (TinyGo, prebuilt, or standard Go), `gosx.config.json`
+  build settings, static export, `gosx deploy check`, performance and size
+  budgets, visual regression, and desktop packaging (offline bundle, MSIX).
+  Load it when a task runs or configures a `gosx` command.
 ---
 
-# Using GoSX Build
+# Using the GoSX CLI
 
-## When to reach for GoSX build tooling
+## When to reach for the CLI
 
-Use the GoSX CLI whenever the user needs to scaffold, inspect, compile, run, build, export, profile, or package a GoSX app. Prefer the CLI over guessing generated file names or runtime assets.
+Use `gosx` instead of guessing generated file names, runtime assets, or flags. The installed binary documents itself: `gosx help` lists the commands, and `gosx help <command>` or `gosx <command> --help` prints the flags for that version.
 
-Use `gsxnative` from `gosx-native` when the target is native iOS/Android generation rather than web, desktop, or static/export output.
+## What the CLI does
 
-## What GoSX build tooling is
+| Job | Command |
+| --- | --- |
+| Scaffold an app | `gosx init my-app` (add `--template docs` or `--template scene3d`) |
+| Develop with hot reload on port 3000 | `gosx dev my-app` |
+| Parse, validate, and type-check one file | `gosx check app/page.gsx` |
+| Format source | `gosx fmt app` |
+| Show the generated Go or the rendered HTML | `gosx compile app/page.gsx`, `gosx render app/page.gsx` |
+| Production build into `dist/` | `gosx build my-app` |
+| Validate `dist/` before upload, offline | `gosx deploy check dist` |
+| Static bundle in `dist/static/`, no Go server | `gosx export my-app` (`--zip` writes one archive) |
+| Profile pages and enforce budgets | `gosx perf --budget perf-budget.json <url>` |
+| Report shipped bytes per runtime chunk | `gosx size dist` |
+| Compare pixels with a baseline | `gosx visual <url>` (`--update` writes the baseline) |
+| Run in a native desktop window, or package | `gosx desktop dev my-app`; `gosx build --offline`, `--msix`, `--sign` |
 
-`gosx` is the command surface for the framework. It can initialize apps, run a dev server, compile `.gsx`, validate and format source, build deployable bundles, export static pages, profile performance, run visual diffs, inspect runtime sizes, and host desktop apps.
+Facts that a first build often misses:
+
+- `gosx build` builds for production by default. `--dev` selects development assets; `--prod` is accepted and does nothing.
+- `gosx dev` always uses standard Go WASM. A production build uses TinyGo when it is on `PATH`. Without TinyGo, a project pinned to a released GoSX version downloads a checksum-verified prebuilt runtime; a project on unreleased GoSX source falls back to standard Go WASM, which is larger, and prints one warning. `GOSX_RUNTIME_MODE=tinygo` or `prebuilt` forces the choice, and `auto` is the default. `gosx build --offline` also turns off that download; a cached, verified runtime still works.
+- Build settings live in `gosx.config.json`: `build.goWASM` (engine modules), `build.runtime.exclude` and `build.runtime.sourceMaps` (feature chunks and source maps), `build.prerender.enabled`, and `build.bundle.allow` (immutable data files to ship).
+- Install the CLI version that matches the `m31labs.dev/gosx` version in `go.mod`. The version guard stops a mismatched build and prints the matching `go install` command.
+- `gosx export` fails when a page cannot be static, for example a page with actions, route parameters, or a private or cookie-setting response. Set `"prerender": false` in that page's `route.config.json`, or serve the app from a Go server.
 
 ## Quick start
 
-Core commands:
-
 ```bash
-gosx init my-app
-gosx dev my-app
-gosx check my-app/app/page.gsx
-gosx compile my-app/app/page.gsx
-gosx fmt my-app/app
-gosx build --prod my-app
-gosx export my-app
+gosx check app/page.gsx
+gosx build .
+gosx deploy check dist
 ```
 
-Performance and size:
+## When NOT to use
 
-```bash
-gosx perf --json --budget perf-budget.json http://localhost:3000/
-gosx perf budget perf.json perf-budget.json
-gosx size --json dist
-gosx visual --update http://localhost:3000/
-```
-
-Ask the installed CLI for exact command shape:
-
-```bash
-gosx help
-gosx build --help
-gosx assets plan --help
-```
-
-## When NOT to use GoSX build tooling
-
-Do not hand-edit generated runtime bundles as the normal workflow. Change source and rebuild.
-
-Do not use production build assumptions in dev mode. Dev uses standard-Go WASM for local iteration; production builds require TinyGo for browser runtime output.
-
-Do not skip `gosx perf` and size inspection when adding islands, engines, hubs, Scene3D, or managed media.
-
-Do not use desktop packaging as a reason to fork app code. Treat desktop as a build/host target unless native bridge behavior is actually required.
+- Do not hand-edit files under `dist/` or generated runtime bundles. Change the source and rebuild.
+- Do not run browser or performance suites for a change that touches only prose.
+- Do not refresh a visual baseline (`gosx visual --update`) to make a check pass. Look at the rendered page first, and update the baseline only for an intended visual change, because a refreshed baseline hides any regression it absorbs.
+- Native iOS or Android output comes from `gsxnative`; see `using-gosx-ecosystem`.
+- Do not fork app code for desktop. Treat the desktop host as another target unless the app needs the native bridge.
 
 ## Going deeper
 
-- `gosx init [dir] [--template docs]`: scaffold an app.
-- `gosx dev <dir>`: hot reload development server.
-- `gosx build [--prod|--offline|--msix|--sign] <dir>`: production and packaging output.
-- `gosx export <dir>`: pre-render static pages.
-- `gosx perf`, `gosx visual`, `gosx size`: performance, screenshots, and runtime footprint.
-- `gosx desktop`: native desktop host.
-- `gosx assets plan`: Scene3D/game asset planning.
-- Public source: [odvcencio/gosx](https://github.com/odvcencio/gosx)
+- `references/examples.md`: read for perf, size, budget, and visual command lines.
+- Before you finish a change that adds or changes islands, engines, hubs, Scene3D, or managed media, run `gosx perf` and `gosx size` against the project's budgets, because those add shipped bytes and main-thread work. GoSX README section "Performance Budgets" lists the budget metrics.
+- GoSX docs: `docs/static-game.md` (export options), `docs/desktop-code-signing.md` (MSIX signing), `docs/ci-gates.md`.

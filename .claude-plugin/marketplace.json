@@ -1,0 +1,15 @@
+{
+  "name": "m31labs-skills",
+  "owner": {
+    "name": "Oscar Villavicencio",
+    "email": "odvcencio@gmail.com"
+  },
+  "description": "Teaching skills for M31 Labs products: Arbiter, Buckley, Canopy, Graft, gotreesitter, GoSX, mdpp, and more.",
+  "plugins": [
+    {
+      "name": "m31labs-skills",
+      "source": "./",
+      "description": "Skills that teach agents when and how to use M31 Labs products."
+    }
+  ]
+}

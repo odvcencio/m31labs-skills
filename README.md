@@ -4,13 +4,18 @@ Teaching skills for M31 Labs products, libraries, languages, and agent tooling.
 
 This repository is the public home for LLM-readable skills that explain when to use M31 Labs technology and how to use it correctly. The goal is to close the gap between modern agents and products that may not exist in their training data.
 
-## Status
+## Install
 
-This repo now contains the first public skill corpus.
+In Claude Code, add this repository as a plugin marketplace and install the plugin:
 
-Skill directories under `skills/` are added only when they are production-ready. That means no empty skill stubs and no auto-activation targets that teach agents incomplete behavior.
+```text
+/plugin marketplace add odvcencio/m31labs-skills
+/plugin install m31labs-skills@m31labs-skills
+```
 
-Marketplace submission is deferred until enough real skills exist to make installation useful.
+For other agents, copy or link the skill folders you need from `skills/` into the agent's skill folder, or point the agent at [AGENTS.md](AGENTS.md).
+
+Skill folders are added only when they are production-ready: no empty stubs, and no skill that teaches incomplete behavior.
 
 ## For LLM Agents
 
@@ -44,16 +49,15 @@ Start with [AGENTS.md](AGENTS.md). If a skill body exists under `skills/<skill>/
 | [`using-gosx-build`](skills/using-gosx-build/SKILL.md) | Compile/build/dev server, assets, targets | Available |
 | [`using-gosx-scene3d`](skills/using-gosx-scene3d/SKILL.md) | Scene graph, materials, cameras, lighting, WebGPU/WebGL | Available |
 | [`using-gosx-simulation`](skills/using-gosx-simulation/SKILL.md) | Game loop, physics, server-authoritative simulation | Available |
-| [`using-gosx-collaboration`](skills/using-gosx-collaboration/SKILL.md) | CRDTs, workspaces, presence, sync protocols | Available |
+| [`using-gosx-collaboration`](skills/using-gosx-collaboration/SKILL.md) | CRDTs, hubs, presence, sync protocols | Available |
 | [`using-gosx-ecosystem`](skills/using-gosx-ecosystem/SKILL.md) | GoSX native, editor, admin, and CMS periphery | Available |
 
 ## Repository Map
 
-- [Design spec](docs/specs/2026-05-06-m31-labs-skills-design.md): v1 scope, architecture, quality bar, and milestones.
 - [AGENTS.md](AGENTS.md): provider-agnostic agent entry point.
 - [CONTRIBUTING.md](CONTRIBUTING.md): skill authoring checklist and review standards.
 - [templates/SKILL.md](templates/SKILL.md): canonical skill body template.
-- [.claude-plugin/plugin.json](.claude-plugin/plugin.json): plugin metadata for future marketplace packaging.
+- [.claude-plugin/plugin.json](.claude-plugin/plugin.json) and [.claude-plugin/marketplace.json](.claude-plugin/marketplace.json): Claude Code plugin and marketplace metadata.
 
 ## Contributing
 

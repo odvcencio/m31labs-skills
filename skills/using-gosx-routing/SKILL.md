@@ -1,87 +1,25 @@
 ---
 name: using-gosx-routing
 description: |
-  Use this skill when building GoSX file-based routes, layouts, dynamic params,
-  catch-all pages, route loaders, page.server.go modules, metadata, redirects,
-  rewrites, cache headers, ISR, route configs, or server-rendered page setup.
+  Covers GoSX file routing under `app/`: `page.gsx`, `layout.gsx`,
+  `not-found.gsx`, `error.gsx`, dynamic and catch-all segments, route groups,
+  `page.server.go` modules (`Load`, `Metadata`, `Actions`, `Bindings`,
+  `Render`), `route.config.json`, and wiring the router into `main.go`. Load it
+  when a task adds or moves a page, loads data for a page, or sets page
+  metadata or redirects.
 ---
 
-# Using GoSX Routing
+# GoSX routing
 
-## When to reach for GoSX routing
+File routes live under `app/`: `page.gsx` (or `index.gsx`), `layout.gsx` (renders the child at `<Slot />`), `not-found.gsx`, `error.gsx`, and a sibling `page.server.go`. A folder in parentheses, such as `(marketing)`, groups routes without adding a URL segment, and `route.config.json` sets inherited cache and header policy. Server modules supply `Load`, `Metadata`, `Render`, `Actions`, and `Bindings` through `route.RegisterFileModuleHere`.
 
-Use GoSX routing when the user is arranging pages under `app/`, loading data for pages, nesting layouts, mapping dynamic segments, returning metadata, wiring actions to a page, or configuring cache behavior for server-rendered routes.
+- Keep request/database loading in server modules, outside `.gsx` presentation.
+- In `main.go`, call `route.NewRouter()`, `router.AddDir(appDir, route.FileRoutesOptions{})`, and `router.BuildChecked()`, then `app.Mount("/", handler)`; check each error. A `page.server.go` registers itself in `init`, so its package must be imported: the scaffold blank-imports every route package from one `modules` package. A module that is never imported silently does nothing.
+- Name a one-segment parameter `[slug]` or `_slug`, and a catch-all `[...path]` or `__path`; read it with `ctx.Param("slug")` in Go or `params.slug` in a legacy page. A Go import path cannot contain `[`, `]`, `(` or `)`, so Go cannot import a `page.server.go` from a bracket folder or from anywhere under a `(group)` folder: use the underscore form for a parameter folder that holds one, and keep `page.server.go` files out of route groups. Go's `./...` pattern skips folders whose names start with `_`, so name those packages explicitly in `go test` and `go vet`, for example `go test ./app/blog/_slug`.
+- Choose cache policies explicitly. Keep personalized or sensitive responses private or no-store; revalidate public caches as the app requires.
+- Make each page work as plain server-rendered HTML first, because the navigation runtime is an enhancement. `app.EnableNavigation()` adds soft transitions for same-origin links and forms; `data-gosx-native` opts a link or form out.
 
-## What GoSX routing is
+## When NOT to use
+Do not build a manual router where file routing suffices, or use a catch-all when a specific route fits. Mutations belong in actions.
 
-GoSX file routing discovers `page.gsx`, `layout.gsx`, `not-found.gsx`, `error.gsx`, and sibling `page.server.go` modules under an `app/` directory. The server module registers request-time hooks for a page source file: `Load`, `Metadata`, `Render`, `Actions`, and `Bindings`.
-
-## Quick start
-
-File layout:
-
-```text
-app/
-  layout.gsx
-  page.gsx
-  page.server.go
-  blog/
-    [slug]/
-      page.gsx
-      page.server.go
-```
-
-Server module:
-
-```go
-package app
-
-import (
-    "log"
-
-    "github.com/odvcencio/gosx/route"
-    "github.com/odvcencio/gosx/server"
-)
-
-func init() {
-    err := route.RegisterFileModuleHere(route.FileModuleOptions{
-        Load: func(ctx *route.RouteContext, page route.FilePage) (any, error) {
-            return map[string]string{"greeting": "Hello from the server"}, nil
-        },
-        Metadata: func(ctx *route.RouteContext, page route.FilePage, data any) (server.Metadata, error) {
-            return server.Metadata{Title: server.Title{Absolute: "Home"}}, nil
-        },
-    })
-    if err != nil {
-        log.Fatal(err)
-    }
-}
-```
-
-Register routes from `main.go`:
-
-```go
-router := route.NewRouter()
-err := router.AddDir(appDir, route.FileRoutesOptions{})
-if err != nil {
-    log.Fatal(err)
-}
-```
-
-## When NOT to use GoSX routing
-
-Do not put database calls directly in `.gsx` files. Use `page.server.go` loaders and pass data into templates.
-
-Do not build a manual router when file routing can express the page tree cleanly.
-
-Do not use client navigation as the baseline. Render server-first; add enhanced navigation only when the UX needs it.
-
-Do not make catch-all routes the default for ordinary page trees. Use static and dynamic segments first.
-
-## Going deeper
-
-- Dynamic segment: `[slug]` gives `ctx.Param("slug")` and `params.slug`.
-- Catch-all routes use the GoSX route convention from current source; verify exact naming in the product repo before adding one.
-- Route modules can also expose actions and template bindings.
-- Use `ctx.CachePublic`, `ctx.CacheTag`, revalidation, and route config files for cache behavior.
-- Public source: [odvcencio/gosx](https://github.com/odvcencio/gosx)
+Read [route module examples](references/examples.md) for initial wiring. Load `using-gosx-actions` only when changing mutation handling.

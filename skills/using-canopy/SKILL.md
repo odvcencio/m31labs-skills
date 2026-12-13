@@ -1,10 +1,11 @@
 ---
 name: using-canopy
 description: |
-  Use this skill when the user needs structural code intelligence: finding
-  symbols or references, tracing call graphs, estimating refactor blast radius,
-  detecting dead code, checking architecture boundaries, analyzing complexity,
-  reviewing a PR, producing RAG chunks, or running an MCP server for agents.
+  Explains Canopy, a structural code analysis CLI and MCP server built on
+  gotreesitter. Load when the user needs symbol references, callers or callees,
+  change impact (blast radius), dead code, hotspots, complexity or module
+  boundary checks, a review report for changed files, AST-boundary chunks for
+  RAG, or a Canopy MCP server for agents.
 ---
 
 # Using Canopy
@@ -21,22 +22,27 @@ Canopy is a structural code analysis toolkit powered by gotreesitter. It indexes
 
 ## Quick start
 
-Start by building an index in the target repo:
+Install the CLI, then build an index in the target repository:
 
 ```bash
+go install m31labs.dev/canopy/cmd/canopy@latest
 canopy index build .
 canopy index stats
 ```
 
-Then choose the command family by question:
+Then choose the command by question. `refs`, `calls` and `impact` take the symbol first and the path second; `search symbols` takes the path first and filters with flags:
 
 ```bash
-canopy search refs ParseConfig .
-canopy graph calls EvaluateRules .
-canopy graph impact EvaluateRules .
-canopy graph dead ./pkg
+canopy search refs ParseConfig .                 # where it is used
+canopy search symbols ./pkg --name 'Parse.*'     # definitions by name
+canopy graph calls EvaluateRules .               # what it calls
+canopy graph calls --reverse EvaluateRules .     # who calls it
+canopy graph impact EvaluateRules .              # blast radius of a change
+canopy graph impact --diff HEAD~1                # blast radius of a diff
+canopy graph dead ./pkg                          # callables with no callers
 canopy analyze hotspot .
-canopy analyze check --max-cyclomatic 30
+canopy analyze check --max-cyclomatic 30         # CI gate; non-zero exit on violations
+canopy analyze review --base origin/main .       # report for changed files; --base is required
 ```
 
 For unfamiliar flags, ask the installed binary:
@@ -61,10 +67,10 @@ Do not use write-capable MCP or transform commands unless the user has asked for
 ## Going deeper
 
 - `canopy index`: build, inspect, diff, export, validate structural indexes.
-- `canopy search`: refs, symbols, imports, raw tree-sitter queries, selector grep, focused context.
+- `canopy search`: refs, symbols, imports, raw tree-sitter queries, structural grep, focused context, and (v0.19.0 or later) semantic search.
 - `canopy graph`: calls, impact, dead code, dependencies, fan-in, drift, test maps.
-- `canopy analyze`: check, review, complexity, hotspots, boundaries, licenses, reachability, report.
-- `canopy transform`: structural refactors and AST-boundary chunks.
+- `canopy analyze`: check, review, complexity, coupling, duplication, hotspot, boundaries, reachability, risk, smells, report.
+- `canopy transform`: structural renames (`refactor`, a dry run unless you pass `--write`) and AST-boundary chunks (`chunk`).
 - `canopy mcp --root .`: expose structural tools to agents; add `--allow-writes` only for trusted mutation workflows.
 - Public source: [odvcencio/canopy](https://github.com/odvcencio/canopy)
 - Latest release: [Canopy releases/latest](https://github.com/odvcencio/canopy/releases/latest)

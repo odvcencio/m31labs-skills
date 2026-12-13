@@ -1,86 +1,63 @@
 ---
 name: using-gosx-simulation
 description: |
-  Use this skill when building GoSX simulations, games, fixed-step loops,
-  physics worlds, server-authoritative ticks, input mapping, replay,
-  spectators, volumetric fields, particle advection, field streaming, Scene3D
-  mounted simulations, or game/runtime orchestration.
+  Covers GoSX simulation and game packages: `sim` server-authoritative tick
+  loops with snapshots, replay, and spectators; the `game` runtime and game
+  kit; `physics`; `room` multiplayer rooms; `netplay` rollback netcode; `det`
+  deterministic math with `gosx detlint`; and `field` volumetric data. Load it
+  when a task builds a game, a fixed-step simulation, multiplayer state,
+  physics, replay, or a streamed vector field in a GoSX app.
 ---
 
-# Using GoSX Simulation
+# Using GoSX simulation
 
-## When to reach for GoSX simulation
+## When to reach for these packages
 
-Use GoSX simulation packages when a page needs deterministic time, physics, repeated input, server-authoritative state, volumetric data, replay, or Scene3D-mounted interactive runtime. This includes games, scientific visualization, live simulation dashboards, and collaborative physical scenes.
+Load this skill when state evolves over fixed ticks: games, scientific or physical simulations, dashboards fed by a loop, replays, or multiplayer play. Use an island for small UI state, and Scene3D alone for a scene that does not evolve.
 
-Use a normal island for small UI interactions. Use Scene3D alone for static or mostly visual 3D scenes. Add `game`, `sim`, `physics`, and `field` only when runtime state evolves over ticks.
+## What the packages are
 
-## What GoSX simulation is
+| Need | Package | Note |
+| --- | --- | --- |
+| Server-authoritative ticks over a hub, snapshots, replay, spectators | `sim`: `sim.New`, `sim.Runner`, `sim.Simulation` | `sim.New` and `sim.Runner` are server-only; code that also builds for the browser imports `sim/simcore` for the contract |
+| Loop phases, ECS-style state, input actions, assets, audio, Scene3D config | `game`: `game.New(game.Config{...})` | Mount it on a page with `serve.Mount(rt, target, fallback)` from `game/serve` |
+| Input, state flow, loading gate, settings, camera, menus, replay | Game kit: `game/actions`, `game/flow`, `game/boot`, `game/settings`, `game/camera`, `game/kitui`, `game/replay`; save slots live in `game` itself | Each package works alone; see GoSX `docs/game-kit.md` |
+| Rigid bodies, colliders, raycasts, CCD, a character controller | `physics`: `physics.NewWorld` | Also `physics/tile2d`, `physics/verlet`, `physics/particles2d` |
+| Online rooms with bots and client prediction | `room` on the server, `game/netsync` in the client | GoSX `docs/rooms.md` |
+| Two-player rollback netcode | `netplay`; a WebRTC transport in the nested module `netplay/webrtc` | GoSX `docs/netplay.md` |
+| The same bits on wasm, amd64, and arm64 | `det`, `det/parity`; `gosx detlint` checks packages marked `//gosx:deterministic` | GoSX `docs/deterministic-simulation.md` |
+| 3D vector fields, operators, quantization, hub streaming | `field`: `field.FromFunc`, `Quantize`, `PublishField`, `SubscribeField` | Quantization shrinks a field by 32/BitWidth |
 
-GoSX simulation is a set of pure-Go packages:
-
-- `sim`: server-authoritative fixed-rate simulation over hubs.
-- `game`: runtime orchestration with loop phases, input, assets, ECS-style state, Scene3D mounting, audio, and sim integration.
-- `physics`: rigid bodies, colliders, constraints, raycasts, CCD, Scene3D bridge.
-- `field`: 3D vector fields, sampling, operators, quantization, and hub streaming.
+These packages are experimental in GoSX `docs/STABILITY.md`. `CHANGELOG.md` lists each breaking change with a migration note.
 
 ## Quick start
 
-Implement the `sim.Simulation` contract and run it through a hub:
+A simulation implements four methods; a `sim.Runner` drives it on a hub:
 
 ```go
-package app
+type Match struct{ Frame int }
 
-import (
-    "github.com/odvcencio/gosx/hub"
-    "github.com/odvcencio/gosx/sim"
-)
-
-type Match struct {
-    frame int
-}
-
-func (m *Match) Tick(inputs map[string]sim.Input) {
-    m.frame++
-}
-
-func (m *Match) Snapshot() []byte { return []byte(`{"frame":0}`) }
-func (m *Match) Restore(snapshot []byte) {}
-func (m *Match) State() []byte { return []byte(`{"running":true}`) }
-
-func StartMatch() *sim.Runner {
-    h := hub.New("match")
-    runner := sim.New(h, &Match{}, sim.Options{TickRate: 60, StateEncoding: sim.StateEncodingJSON})
-    runner.RegisterHandlers()
-    runner.Start()
-    return runner
-}
+func (m *Match) Tick(inputs map[string]sim.Input) { m.Frame++ }
+func (m *Match) Snapshot() []byte                  { b, _ := json.Marshal(m); return b }
+func (m *Match) Restore(snapshot []byte)           { _ = json.Unmarshal(snapshot, m) }
+func (m *Match) State() []byte                     { return m.Snapshot() }
 ```
 
-Use `field` for volumetric data:
+## Rules
 
-```go
-wind := field.FromFunc([3]int{32, 32, 32}, 3, bounds, func(x, y, z float32) []float32 {
-    return []float32{-y, x, 0}
-})
-quantized := wind.Quantize(field.QuantizeOptions{BitWidth: 6})
-decoded := quantized.Decompress()
-```
+- `Snapshot` and `Restore` must round-trip the whole simulation state, because rollback, replay, and spectators depend on them. Test a round trip and a replay for the behaviour you change.
+- `Tick` receives inputs in a map, which Go iterates in random order. Use `sim.SortedPlayerIDs` or `sim.EachInput` when order can change the result.
+- Keep authoritative state on the server when fairness, replay, or spectators matter. Clients send inputs and render the state they receive.
+- Decide the tick rate, the input handling, and the bandwidth budget up front. Quantize a field before you stream it.
 
-## When NOT to use GoSX simulation
+## When NOT to use
 
-Do not use a server-authoritative loop for ordinary forms, dashboards, or CRUD pages.
-
-Do not put the authoritative game state in an island if fairness, replay, or spectator sync matters.
-
-Do not ship volumetric fields without quantization or an explicit bandwidth plan.
-
-Do not assume physics is required for every Scene3D app. Static scenes and model viewers usually do not need it.
+- Forms, CRUD pages, and dashboards with no loop.
+- A static Scene3D viewer: it needs no physics.
+- Browser builds: do not import the `sim` server types into js/wasm code; use `sim/simcore`.
 
 ## Going deeper
 
-- `sim.Runner`: fixed tick rate, input collection, state broadcast, snapshots, replay, spectator sync.
-- `game.Runtime`: loop phases, input actions, assets, Scene3D mounting, audio, and ECS-style state.
-- `physics.World`: bodies, colliders, constraints, raycasts, conservative CCD.
-- `field`: `Advect`, `Curl`, `Divergence`, `Gradient`, `Blur`, `Resample`, `PublishField`, `SubscribeField`.
-- Public source: [odvcencio/gosx](https://github.com/odvcencio/gosx)
+- `references/examples.md`: read when wiring a runner, a field, or a game runtime on a page.
+- `using-gosx-scene3d` for the visual layer; `using-gosx-collaboration` for hubs outside a game loop.
+- GoSX guides, section "Games and simulation" of `docs/README.md`: game feel, input buffer, replay, team AI, audio, static game export with `gosx export`, and the OpenGame adapter.

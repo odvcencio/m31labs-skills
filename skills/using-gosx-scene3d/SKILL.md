@@ -1,82 +1,64 @@
 ---
 name: using-gosx-scene3d
 description: |
-  Use this skill when building GoSX Scene3D experiences: typed scene graphs,
-  meshes, materials, PBR, cameras, lights, shadows, glTF/GLB models,
-  animations, post-processing, WebGPU/WebGL fallback, asset planning,
-  server-driven scene diffs, picking, labels, sprites, or 3D performance.
+  Covers GoSX Scene3D, the built-in 3D engine: typed `scene.Props` graphs,
+  meshes, materials (including Selena shaders), lights, shadows, cameras and
+  picking, glTF and GLB models, post-processing, WebGPU-to-WebGL-to-canvas
+  fallback, server-driven scene diffs, asset planning, and the browser-free
+  `gosx scene` checks. Load it when a task builds, debugs, or tunes a 3D scene
+  in a GoSX app.
 ---
 
 # Using GoSX Scene3D
 
 ## When to reach for Scene3D
 
-Use Scene3D for 3D surfaces inside GoSX apps: product viewers, simulation visualization, scientific scenes, dashboards with spatial data, game visuals, glTF/GLB model display, particles, or server-driven scene updates.
-
-Use ordinary DOM/CSS for two-dimensional UI. Use a custom engine only when Scene3D's typed scene graph is the wrong abstraction.
+Use Scene3D for a 3D surface inside a GoSX page: a product viewer, a spatial dashboard, a simulation view, game visuals, or a GLB model. Write a custom engine (`engine.Config`) only when a typed scene graph is the wrong model for the job.
 
 ## What Scene3D is
 
-Scene3D is a Go-authored 3D engine. You describe scenes as typed Go values; GoSX lowers them to SceneIR and renders through WebGPU and WebGL-capable runtime paths. There is no three.js scene graph. SceneIR is shared across backends and supports graceful capability fallback.
+You describe a scene as typed Go values in `m31labs.dev/gosx/scene`, and GoSX lowers them to SceneIR, a versioned JSON contract. In the browser a WebGPU or a WebGL2 renderer draws it, each fetched only when used, with canvas as the last fallback. The server sends a fidelity verdict per backend, so a backend that cannot draw the scene faithfully is skipped. `scene/preview` renders the same SceneIR to PNG in pure Go, with no browser or GPU. There is no three.js and no JavaScript scene graph.
+
+GoSX `docs/scene3d-v1-support.md` defines the stable boundary; features outside it may change between releases.
 
 ## Quick start
 
-Build a typed scene:
-
 ```go
-package app
+import "m31labs.dev/gosx/scene"
 
-import "github.com/odvcencio/gosx/scene"
-
-func ProductScene() scene.Props {
-    return scene.Props{
-        Responsive: scene.Bool(true),
-        Controls:   "orbit",
-        Camera: scene.PerspectiveCamera{
-            Position: scene.Vec3(0, 1.5, 5),
-            FOV:      60,
+props := scene.Props{
+    Responsive: scene.Bool(true),
+    Controls:   "orbit",
+    Camera:     scene.PerspectiveCamera{Position: scene.Vec3(0, 1.5, 5), FOV: 60},
+    Graph: scene.NewGraph(
+        scene.DirectionalLight{Color: "#fff1d6", Intensity: 1, Direction: scene.Vec3(0.3, -1, -0.5)},
+        scene.Mesh{
+            Geometry: scene.SphereGeometry{Segments: 32},
+            Material: scene.StandardMaterial{Color: "#D4AF37", Roughness: 0.3, Metalness: 0.9},
         },
-        Graph: scene.NewGraph(
-            scene.DirectionalLight{
-                Color: "#fff1d6",
-                Intensity: 1.0,
-                Direction: scene.Vec3(0.3, -1, -0.5),
-                CastShadow: true,
-            },
-            scene.Mesh{
-                Geometry: scene.SphereGeometry{Segments: 32},
-                Material: scene.StandardMaterial{Color: "#D4AF37", Roughness: 0.3, Metalness: 0.9},
-                Position: scene.Vec3(0, 0.5, 0),
-                CastShadow: true,
-                ReceiveShadow: true,
-            },
-        ),
-    }
+    ),
 }
 ```
 
-Plan assets before shipping heavy scenes:
+`gosx init my-scene --template scene3d` scaffolds a working scene app.
 
-```bash
-gosx assets plan public
-gosx perf --budget perf-budget.json http://localhost:3000/scene
-```
+## Rules
+
+- Give nodes stable IDs, explicit materials, and bounded counts. Put heavy static geometry in GLB files. Send live changes as `scene.DiffCommands(prev.SceneIR(), next.SceneIR())` over a hub, not as a new page.
+- Keep capability fallback. Require WebGPU (`scene.RequireWebGPU`) only when the scene cannot work without it.
+- Run `gosx assets plan` and a `gosx perf` budget before you ship large GLB, texture, HDR, or animation files, because they set load time and frame time.
+- Prove positions, transforms, and the served asset version before you tune opacity, glow, or bloom.
+- Before you choose effects or material techniques, check the repository's own visual contracts (style guides, baseline images, scene tests), because they take precedence over general taste.
+- Verify the served page, not only the Go source: desktop and mobile viewports, WebGPU and WebGL, and the full asset as well as any preview asset.
 
 ## When NOT to use Scene3D
 
-Do not use Scene3D for decorative effects that CSS can handle.
-
-Do not require WebGPU unless the scene truly needs it. Let capability fallback cover WebGPU to WebGL to canvas where possible.
-
-Do not ship large GLB, texture, HDR, or animation assets without running asset planning and performance budgets.
-
-Do not mutate scenes by regenerating full pages when a compact scene diff or hub event is the right runtime shape.
+- Decorative effects that CSS can do.
+- Ordinary 2D UI or charts that the DOM can draw.
+- A static model viewer needs no simulation loop or physics. Load `using-gosx-simulation` only when state evolves over ticks.
 
 ## Going deeper
 
-- Graph nodes include groups, meshes, instancing, points, labels, sprites, models, lights, helpers, LOD, and particles.
-- Materials include PBR standard, flat, glass, glow, ghost, matte, line, and custom shader hooks.
-- Cameras include perspective/orthographic plus orbit, fly, first-person, drag, pointer lock, picking, and transition hints.
-- Use `scene.DiffCommands(previous.SceneIR(), next.SceneIR())` for server-driven updates.
-- Use `using-gosx-simulation` when Scene3D is the visual layer for a game or server-authoritative simulation.
-- Public source: [odvcencio/gosx](https://github.com/odvcencio/gosx)
+- `references/examples.md`: read for a fuller scene, the CLI checks, and the browser probe.
+- `references/production.md`: read when a scene renders wrong, differs between WebGPU and WebGL, or ships GLB, point-cloud, or particle content.
+- GoSX guides, section "Scene3D" of `docs/README.md`: Selena materials, shadows, image quality, terrain, crowds, text, timelines, readiness, graphics recovery, and model preparation.

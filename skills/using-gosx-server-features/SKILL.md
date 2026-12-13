@@ -1,76 +1,37 @@
 ---
 name: using-gosx-server-features
 description: |
-  Use this skill when implementing GoSX server features: sessions, signed or
-  encrypted cookies, CSRF, flash values, auth, OAuth, magic links, WebAuthn,
-  caching, ISR, streaming/defer/suspense, navigation, image/font optimization,
-  managed video, managed motion, text layout, middleware, or i18n.
+  Covers GoSX server-side web features: cookie sessions and flashes, CSRF
+  middleware, auth (OAuth, magic links, WebAuthn, roles), cache headers, ISR
+  and tag revalidation, streaming with `ctx.Defer` and `ctx.Suspense`, soft
+  navigation, managed image, font, video, and motion helpers, text layout,
+  middleware, and i18n. Load it when a task touches request policy, trust,
+  caching, or media delivery in a GoSX app.
 ---
 
-# Using GoSX Server Features
+# GoSX server features
 
-## When to reach for GoSX server features
+Keep trust and request policy in GoSX's server/session/auth/route/action packages. Enhance pages selectively.
 
-Use server features when a GoSX app needs production web behavior around pages: sessions, auth, CSRF, cache headers, streaming slow regions, optimized media, navigation enhancement, request observation, or route-level metadata.
+| Concern | API |
+| --- | --- |
+| Sessions, flashes, CSRF | `session.New(secret, session.Options{})`, `sessions.Middleware`, `sessions.Protect`, `session.AddFlash` |
+| Auth | `auth.New(sessions, auth.Options{})`, `authn.Require`, `authn.RequireRole`, `auth.GitHubProvider`, `auth.GoogleProvider`, `auth.NewMagicLinks`, `auth.NewWebAuthn` |
+| Caching | `ctx.CacheStatic`, `ctx.CacheRevalidate`, `ctx.CacheData`, `ctx.CachePublic`, `ctx.CachePrivate`, `ctx.NoStore`, `ctx.CacheTag`; `app.EnableISR()`, `app.RevalidateTag`; in actions, `ctx.InvalidateTags` |
+| Streaming | `ctx.Defer(fallback, resolve)`, `ctx.Suspense(fallback, resolve)` |
+| Navigation | `app.EnableNavigation()` |
+| Media and text | `server.Image`, `server.Font`, `server.Video` or `ctx.Video`, `server.Motion` or `ctx.Motion`, `server.TextBlock` |
+| Request policy | `app.Use`, `app.UseEdge`, `app.UseI18n`, `app.Redirect`, `app.Rewrite` |
 
-Keep these concerns server-side unless the browser must own the state.
+`sessions` is the `*session.Manager` that `session.New` returns, `authn` is the `*auth.Manager` that `auth.New` returns, and `ctx` is the page's `*server.Context` or `*route.RouteContext` (an `*action.Context` in actions).
 
-## What GoSX server features are
+- Enforce authentication, authorization, and CSRF on the server. Register `sessions.Middleware` before `sessions.Protect`, because `Protect` answers 500 without it. Forms send the token in the `csrf_token` field and fetch or JSON callers send the `X-CSRF-Token` header. Anonymous browser posts pass on an origin check; once a session exists, the token is required.
+- Read the session secret from the environment, never from source. `session.New` rejects a secret shorter than 16 bytes and sets the `Secure` cookie flag unless `AllowInsecure` is true; set `AllowInsecure` only for local plain-HTTP development.
+- Keep personalized or sensitive responses out of public caches. Match ETags, tags, ISR, and invalidation to data ownership.
+- Use `ctx.Defer` for genuinely slow regions; preserve usable fallback content.
+- Use managed image/font/video/motion helpers when their capabilities are needed.
 
-GoSX's `server`, `session`, `auth`, `route`, `action`, and media helpers provide web-platform behavior without making JavaScript the application runtime. Pages render server-first, then selectively enhance navigation, media, islands, hubs, and engines.
+## When NOT to use
+Browser checks cannot establish trust. Streaming adds no value to trivial content. Native HTML video is sufficient unless the app needs managed fallback, subtitles, synchronization, or shared signals.
 
-## Quick start
-
-Session and CSRF middleware:
-
-```go
-package main
-
-import (
-    "log"
-
-    "github.com/odvcencio/gosx/server"
-    "github.com/odvcencio/gosx/session"
-)
-
-func main() {
-    app := server.New()
-    sessions, err := session.New("replace-with-a-long-secret", session.Options{})
-    if err != nil {
-        log.Fatal(err)
-    }
-    app.Use(sessions.Middleware)
-    app.Use(sessions.Protect)
-    log.Fatal(app.ListenAndServe(":8080"))
-}
-```
-
-Streaming shape:
-
-```go
-region := ctx.Defer(
-    gosx.El("p", gosx.Text("Loading")),
-    func() (gosx.Node, error) {
-        return gosx.El("p", gosx.Text("Loaded")), nil
-    },
-)
-```
-
-## When NOT to use GoSX server features
-
-Do not push auth, CSRF, or permission checks into islands. Browser code can improve UX, but the server owns trust.
-
-Do not cache personalized or sensitive responses with public cache policies.
-
-Do not use streaming for trivial content; it adds complexity when the page can render immediately.
-
-Do not replace native HTML media with managed video unless you need HLS fallback, subtitles, sync, or shared video signals.
-
-## Going deeper
-
-- Sessions: signed cookies, optional encryption, flash values, CSRF tokens.
-- Auth: sessions, OAuth providers, magic links, WebAuthn/passkeys.
-- Caching: `CachePolicy`, public/private/no-store helpers, tags, ETags, ISR stores.
-- Streaming: `ctx.Defer` and suspense-style boundaries.
-- Media: `server.Image`, `server.Font`, `server.Video`, `server.Motion`, text layout helpers.
-- Public source: [odvcencio/gosx](https://github.com/odvcencio/gosx)
+Read [middleware and streaming examples](references/examples.md) when wiring those features. Inspect the relevant package source for the specific auth, cache, or media API.

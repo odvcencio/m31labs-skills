@@ -1,9 +1,9 @@
 ---
 name: using-<product-or-subsystem>
 description: |
-  Trigger this skill when the user is trying to <concrete task>, deciding
-  between <product> and <common alternatives>, or working with <specific
-  product concepts>. Keep this narrow enough to avoid false positives.
+  Explains <product>, <one line on what it is>. Load when the user is trying
+  to <concrete task>, is choosing between <product> and <common alternatives>,
+  or is working with <specific product concepts>.
 ---
 
 # Using <Product Or Subsystem>
@@ -18,7 +18,7 @@ Give the durable mental model in one compact section. Avoid marketing language. 
 
 ## Quick start
 
-Provide the smallest useful example. Prefer copy-pasteable commands or code. Do not use ellipses in runnable snippets.
+Give the install command (the module path from the product's `go.mod`, with `@latest`) and the smallest useful example. Prefer copy-pasteable commands or code. Do not use ellipses in runnable snippets. Put longer examples in `references/`. Keep `SKILL.md` as a short entry point: only decision-critical guidance and this smallest example go here, and details go in directly linked references with a stated read condition.
 
 ## When NOT to use <product or subsystem>
 
@@ -27,4 +27,3 @@ List the cases where this product or subsystem is the wrong fit, too heavy, too 
 ## Going deeper
 
 - `references/<topic>.md`: Read when <specific condition>.
-- `examples/<example>`: Use when <specific implementation need>.

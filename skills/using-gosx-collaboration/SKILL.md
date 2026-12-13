@@ -1,76 +1,57 @@
 ---
 name: using-gosx-collaboration
 description: |
-  Use this skill when building GoSX realtime collaboration, WebSocket hubs,
-  presence, fanout, shared state, CRDT documents, CRDT sync, vector-backed
-  workspaces, multi-agent collaboration, semantic shared findings, or
-  conflict-free document editing.
+  Covers GoSX realtime shared state: `hub` WebSocket channels (typed events,
+  broadcast, presence, per-connection state), binding hub events to page
+  signals, `crdt` conflict-free documents with the `crdt/sync` protocol, and
+  the hub's built-in CRDT document sync. Load it when a task adds live
+  updates, presence, collaborative editing, or conflict-free merging to a
+  GoSX app.
 ---
 
-# Using GoSX Collaboration
+# Using GoSX collaboration
 
-## When to reach for GoSX collaboration
+## When to reach for it
 
-Use GoSX collaboration primitives when multiple clients, agents, or browser tabs need to share state: presence, broadcast events, shared document edits, semantic findings, workspace search, and conflict-free offline/partition recovery.
+Load this skill when several clients, browser tabs, or agents must see the same state while it changes. A one-shot mutation needs an action or an API route instead; see `using-gosx-actions`.
 
-Use a plain action or API route for one-shot mutations. Add hubs and CRDTs only when realtime shared state or convergence matters.
+## What the layers are
 
-## What GoSX collaboration is
+| Layer | API | Use it for |
+| --- | --- | --- |
+| Transport | `m31labs.dev/gosx/hub`: `hub.New`, `h.On`, `h.Broadcast`, `h.BroadcastWhere`, `h.Send`, `h.Presence()`, `h.GetState`, `h.SetState` | WebSocket client lifecycle, typed events, fanout, presence, shared hub state |
+| Page binding | `ctx.Runtime().BindHub(name, path, bindings)` with `hydrate.HubBinding` | Route hub events into shared `$` signals on a page, with no app JavaScript |
+| Document | `m31labs.dev/gosx/crdt`: `crdt.NewDoc`, `MakeText`, `SpliceText`, `Put`, `Commit`, `Save`, `crdt.Load` | Conflict-free maps, lists, and text |
+| Sync | `m31labs.dev/gosx/crdt/sync` (package `sync`, imported as `crdtsync`): `crdtsync.NewState`, `doc.GenerateSyncMessage`, `doc.ReceiveSyncMessage` | Send each peer only the changes it lacks |
+| Hub plus document | `h.SyncDoc(name, doc)` | Binary CRDT sync over an existing hub |
 
-GoSX collaboration has three main layers:
-
-- `hub`: WebSocket presence, client lifecycle, message framing, typed dispatch, broadcast, and per-connection state.
-- `crdt`: conflict-free replicated document model with save/load and sync protocol.
-- `workspace`: distributed semantic collaboration space built on CRDT, hub, and vecdb for shared findings and similarity search.
+Server-authoritative game loops over a hub (`sim`, `room`) belong to `using-gosx-simulation`.
 
 ## Quick start
 
-Create a hub and broadcast updates:
-
 ```go
-package app
-
-import "github.com/odvcencio/gosx/hub"
-
-func WorkspaceHub() *hub.Hub {
-    h := hub.New("workspace")
-    h.On("update", func(ctx *hub.Context) {
-        h.Broadcast("state", map[string]string{"status": "updated"})
-    })
-    return h
-}
+h := hub.New("workspace")
+h.On("update", func(ctx *hub.Context) {
+    h.Broadcast("state", map[string]string{"status": "updated"})
+})
+app.Mount("/hub/workspace", h) // *hub.Hub is an http.Handler
 ```
 
-Create and persist a CRDT document:
+## Rules
 
-```go
-doc := crdt.NewDoc()
-doc.Apply(change)
-snapshot, err := doc.Save()
-if err != nil {
-    return err
-}
-_ = snapshot
-```
+- Authorize the WebSocket upgrade as well as the messages. Put the hub behind your auth middleware, or call `h.ServeHTTPWithMetadata` with an identity you have already checked. Check permissions again in each handler that changes shared state, because a connected client can send any event name.
+- Hub state lives in process memory. Persist anything that must survive a restart; `doc.Save()` and `crdt.Load` give a byte snapshot of a CRDT document.
+- Sync messages carry committed changes only, so call `doc.Commit(message)` after local edits and before `GenerateSyncMessage`. `Save` commits pending edits itself.
+- Keep one `crdtsync.State` per remote peer for the life of that connection.
+- Test the synchronization behaviour you changed, such as a reconnect, two concurrent edits, or a save and load round trip.
 
-Use workspace when the shared state also needs semantic retrieval across participants.
+## When NOT to use
 
-## When NOT to use GoSX collaboration
-
-Do not use hubs for data that must survive process restarts unless you also persist state.
-
-Do not use CRDTs for simple server-owned forms where last-write-wins is acceptable and easier to reason about.
-
-Do not use workspace or vector search when the collaboration problem is only presence or chat fanout.
-
-Do not put authorization only in hub messages. Check access before connecting and before applying privileged operations.
+- A single mutation, or a server-owned form where the last write may win: use an action.
+- Presence or chat fanout alone: a hub without a CRDT is enough.
+- Semantic search over shared findings: GoSX v0.60.0 removed the `workspace` and `vecdb` packages. Use a separate search service.
 
 ## Going deeper
 
-- `hub.New(name)`: realtime channel for clients.
-- `h.On(event, handler)`: typed message handling.
-- `h.Broadcast(event, payload)`: fanout state.
-- `crdt.NewDoc`, `Apply`, `Save`: conflict-free document state.
-- `crdtsync.NewState`: sync sessions for exchanging document deltas.
-- `workspace.New`: semantic multi-client workspace built from CRDT, hub, and vecdb.
-- Public source: [odvcencio/gosx](https://github.com/odvcencio/gosx)
+- `references/examples.md`: read when wiring a hub, a page binding, or a CRDT document.
+- GoSX README sections "Hubs" (including the `BindHubDocument` textarea binding) and "Collaboration: CRDT"; `docs/hub-observers.md`, `docs/hub-snapshots.md`, `docs/cross-frame-signals.md`.

@@ -1,71 +1,24 @@
 ---
 name: using-gosx-islands
 description: |
-  Use this skill when implementing GoSX island components, //gosx:island
-  hydration, island manifests, event handlers, signal-backed DOM updates,
-  shared $ signals, WASM runtime selection, client VM constraints, or
-  debugging why a component should stay server-rendered.
+  Covers GoSX islands: the `//gosx:island` directive, the island expression
+  subset, event handlers, composition with pure-view components, and why an
+  island fails to compile or hydrate. Load it when a task makes part of a page
+  interactive in the browser or debugs an island.
 ---
 
-# Using GoSX Islands
+# GoSX islands
 
-## When to reach for GoSX islands
+An island compiles interactive `.gsx` into bytecode for the browser's WASM VM. Keep surrounding content server-rendered.
 
-Use an island for a small interactive DOM subtree: counters, filters, toggles, tabs, local forms, controls around an engine, or UI that reacts to page-level shared state.
+- Add `//gosx:island` only to components requiring browser interaction.
+- Stay inside the island expression subset: literals, props, signal reads, arithmetic, comparisons, boolean logic, string methods, conditionals, handler calls, and list operations (`.filter`, `.map`, `.find`, `.slice`, `append(items.Get(), x)`). Goroutines, channels, and arbitrary Go are compile errors. GoSX `docs/expressions.md` and `docs/expression-support-matrix.md` list the exact subset.
+- Bind state declaratively; let the VM patch DOM text and attributes.
+- An island may use same-file pure-view components; GoSX inlines them into one island program, up to 32 levels deep. Keep state and handlers in the parent island. A root island takes no call-site children or named slots.
+- Declare page-wide state with `signal.NewShared("name", initial)`; the browser signal is `$name`, and every island and engine that reads it updates together. Avoid many tiny islands that copy coupled state.
+- Run `gosx check` on the changed component (`gosx compile` shows the generated Go). When an island does not hydrate, read `dist/export.json`, which records what each prerendered route shipped, and `dist/build.json`, the runtime asset manifest; `gosx size dist` reports the runtime chunks.
 
-Keep the rest of the page as server-rendered HTML. A GoSX page should pay island runtime cost only where interaction requires it.
+## When NOT to use
+Arbitrary Go, goroutines, channels, filesystem access, and server-only calls do not run inside islands. Never send secrets or database credentials to the client. Use an engine for heavy sustained computation.
 
-## What GoSX islands are
-
-An island is a `.gsx` component marked with `//gosx:island`. The compiler extracts signals, computed values, handlers, and supported expressions, then serializes a compact island program. The browser hydrates that program through a shared WASM VM and patch runtime.
-
-Island expressions are constrained. Literals, props, signal access, arithmetic, comparisons, boolean logic, string operations, conditionals, handler dispatch, and list iteration are the target shape. Arbitrary Go, goroutines, channels, filesystem calls, and server APIs are not island code.
-
-## Quick start
-
-Create an island component:
-
-```go
-package app
-
-//gosx:island
-func Counter() Node {
-    count := signal.New(0)
-    return <div class="counter">
-        <button data-on-click="count.Set(count.Get() - 1)">-</button>
-        <span>{count.Get()}</span>
-        <button data-on-click="count.Set(count.Get() + 1)">+</button>
-    </div>
-}
-```
-
-Validate the file:
-
-```bash
-gosx check app/counter.gsx
-gosx compile app/counter.gsx
-```
-
-Use shared state only when more than one island needs it:
-
-```go
-theme := signal.NewShared("$theme", "dark")
-```
-
-## When NOT to use GoSX islands
-
-Do not mark server-only components as islands. Static HTML, data display, and initial page rendering should stay server-side.
-
-Do not put secrets, database access, network credentials, filesystem behavior, goroutines, or server-only packages in island code.
-
-Do not use islands for heavy rendering loops. Use an engine or Scene3D for canvas, WebGL, WebGPU, or game surfaces.
-
-Do not create many tiny islands that all duplicate state. Prefer one coherent island or shared `$` state when interaction is coupled.
-
-## Going deeper
-
-- Use `using-gosx-signals` for signal semantics.
-- Use `using-gosx-actions` when interactivity submits a server mutation.
-- Use `using-gosx-scene3d` or `using-gosx-simulation` for engine surfaces.
-- Inspect build output and `dist/export.json` to confirm which routes actually ship islands and runtime assets.
-- Public source: [odvcencio/gosx](https://github.com/odvcencio/gosx)
+Read [island examples](references/examples.md) when implementing the directive or shared state. Use `using-gosx-signals` for dependency/effect behavior.
