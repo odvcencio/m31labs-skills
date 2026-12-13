@@ -1,47 +1,10 @@
-# M31 Labs Skills Agent Guide
+# M31 Labs product skills
 
-This repository teaches LLM agents when and how to use M31 Labs products.
+This repository teaches agents to use public M31 Labs products. For a named product, read `skills/using-<product>/SKILL.md`; list the skills with `rg --files skills -g SKILL.md` instead of reading the whole catalog. README.md has the inventory.
 
-## Current Status
-
-The repo contains the first public skill corpus. Production skill bodies are added under `skills/` only when complete.
-
-## How To Use This Repo
-
-1. Check whether a relevant `skills/<skill>/SKILL.md` file exists.
-2. If it exists, read it first and follow its "When to reach", "Quick start", "When NOT to use", and "Going deeper" sections.
-3. If a skill does not exist yet, do not infer product APIs from roadmap text. Use the product repo, public docs, CLI help, or current source code instead.
-4. Prefer concrete public behavior over product positioning. Do not claim a feature exists unless the relevant skill, product docs, CLI, examples, or source code demonstrate it.
-
-## Skill Paths
-
-- `skills/using-arbiter/SKILL.md`
-- `skills/using-canopy/SKILL.md`
-- `skills/using-buckley/SKILL.md`
-- `skills/using-graft/SKILL.md`
-- `skills/using-gotreesitter/SKILL.md`
-- `skills/using-mdpp/SKILL.md`
-- `skills/using-manta/SKILL.md`
-- `skills/using-mll/SKILL.md`
-- `skills/using-corkscrewdb/SKILL.md`
-- `skills/using-turboquant/SKILL.md`
-- `skills/using-mirage/SKILL.md`
-- `skills/using-fluffyui/SKILL.md`
-- `skills/using-mane/SKILL.md`
-- `skills/using-ferrous-wheel/SKILL.md`
-- `skills/using-gosx/SKILL.md`
-- `skills/using-gosx-components/SKILL.md`
-- `skills/using-gosx-routing/SKILL.md`
-- `skills/using-gosx-actions/SKILL.md`
-- `skills/using-gosx-signals/SKILL.md`
-- `skills/using-gosx-islands/SKILL.md`
-- `skills/using-gosx-server-features/SKILL.md`
-- `skills/using-gosx-build/SKILL.md`
-- `skills/using-gosx-scene3d/SKILL.md`
-- `skills/using-gosx-simulation/SKILL.md`
-- `skills/using-gosx-collaboration/SKILL.md`
-- `skills/using-gosx-ecosystem/SKILL.md`
-
-## Authoring Standard
-
-New skills must follow [templates/SKILL.md](templates/SKILL.md) and the checklist in [CONTRIBUTING.md](CONTRIBUTING.md). Every production skill must explain when not to use the product or subsystem.
+- Follow the skill's task boundaries and load references only when their condition applies.
+- Before authoring, read `CONTRIBUTING.md` and `templates/SKILL.md`. Keep instructions provider-agnostic, triggers concrete, and a specific "When NOT to use" boundary. When you add, rename or remove a skill, update the inventory table in README.md and the description in `.claude-plugin/plugin.json`.
+- Put only decision-critical guidance in entrypoints. Keep examples and detailed procedures in directly linked references with explicit read conditions.
+- Check that every link resolves and that the front matter has `name` and `description`. Run each new or changed example against the current release before you merge it, and name that version in the pull request. Do not say an example was run if you did not run it.
+- Use public docs, source, CLI output, or examples for API claims. Roadmaps are not shipped behavior.
+- This repository is the source of truth for these skills. Change a skill here first; copies installed in an agent's skill folder are updated from this file, never the other way round. Leave uncommitted changes in other skills alone.

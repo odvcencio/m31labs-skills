@@ -21,21 +21,25 @@ This repository is open source, but the skill corpus is editorial material for M
 1. Copy `templates/SKILL.md` to `skills/using-<name>/SKILL.md`.
 2. Replace the frontmatter with a specific `name` and trigger-focused `description`.
 3. Keep the body provider-agnostic markdown.
-4. Add references under `skills/using-<name>/references/` only when they provide real depth.
-5. Add examples under `skills/using-<name>/examples/` only when they are complete and runnable.
-6. Update README and AGENTS.md from Planned to Available.
+4. Add reference files, including longer examples, under `skills/using-<name>/references/` only when they provide real depth, and state in `SKILL.md` when to read each one.
+5. Keep `SKILL.md` as a short entry point with only decision-critical guidance and the smallest working example.
+6. Add a row for the skill to the inventory table in README.md, and update the description in `.claude-plugin/plugin.json` if it names products.
 
 ## Skill Checklist
 
 Before opening a pull request, verify:
 
-- The `description` names concrete tasks that should trigger the skill.
+- `make check` passes.
+- The `description` is written in the third person, says what the skill covers and when to load it, names the concrete tasks and product terms that should trigger it, and holds no instructions.
 - "When to reach" explains decision signals, not just product benefits.
 - "What it is" gives a compact mental model.
-- "Quick start" is current and copy-pasteable.
+- "Quick start" is current and copy-pasteable: the install command and the smallest working example. Longer examples go in `references/` with a stated read condition.
+- `SKILL.md` stays short enough to read whole: aim for under 150 lines. `make check` fails a `SKILL.md` over 500 lines.
 - "When NOT to use" is present and specific.
 - All reference and example links resolve.
-- Runnable examples have been tested against current product behavior.
+- Runnable examples have been run against the current release, and the pull request names that version.
+- Install commands use the module path from the product's `go.mod` and `@latest`, unless a specific version is required; then say why.
+- Every command and flag in the skill appears in the product's `--help` output or source.
 - Claims are backed by public docs, product source, CLI output, or examples.
 - The skill can be read by an agent with no private M31 Labs context.
 

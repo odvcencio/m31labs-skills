@@ -1,30 +1,41 @@
 ---
 name: using-manta
 description: |
-  Use this skill when working with Manta .manta source, GPU inference kernels,
-  embedding or reranking pipelines, retrieval scoring, decode-time inference,
-  quantized tensors, MLL artifact export, or Manta training/evaluation flows.
+  Explains how to write, compile, inspect and run Eos (formerly Manta) GPU
+  programs: `.eos` source compiled into portable `.mll` execution plans for
+  embedding, reranking, retrieval scoring and decode-time inference. Load when
+  a task mentions Eos or Manta, `.eos` or `.manta` files, the `eos` or `manta`
+  CLI, the `m31labs.dev/eos` module, or packaging model compute as a `.mll`
+  artifact. For the `.mll` container format alone, load using-mll instead.
 ---
 
-# Using Manta
+# Using Eos (formerly Manta)
 
-## When to reach for Manta
+Manta was renamed Eos on 2026-06-02. The CLI is now `eos`, source files end in `.eos`, environment variables use the `EOS_` prefix, and the Go module is `m31labs.dev/eos`. This skill keeps its old name so that existing links to it keep working. When you meet a `manta` command, a `.manta` file or a `MANTA_*` variable, use the Eos form instead.
 
-Use Manta when model-facing compute should be authored once and deployed through a portable artifact: embedding, reranking, retrieval-time scoring, decode-time inference, KV-cache operations, quantized tensor paths, or CorkScrewDB/Mirage integration.
+## When to reach for Eos
 
-Reach for Manta when `.mll` artifacts, backend-neutral schedules, or TurboQuant-native layouts matter more than writing a backend-specific CUDA or Metal program.
+Use Eos when model-facing compute should be written once and shipped as a portable artifact: embedding, reranking, retrieval-time scoring, decode-time inference, KV-cache operations, or quantized tensor paths that CorkScrewDB, Mirage or another Go program loads.
 
-## What Manta is
+Reach for it when `.mll` artifacts, backend-neutral schedules, or TurboQuant-native layouts matter more than a program written for one backend in CUDA or Metal.
 
-Manta is an inference-first GPU language and runtime stack. It compiles `.manta` source into backend-neutral `.mll` execution plans. The compiler lowers HIR to MIR to LIR, then packages kernels, entrypoints, buffers, schedules, and metadata for CUDA, Metal, Vulkan, DirectML, WebGPU, or host fallback.
+## What Eos is
+
+Eos is an inference-first GPU language and runtime stack in Go. A `.eos` file declares `param` weights, `kernel` compute regions and `pipeline` entrypoints over typed tensors such as `f16[T, D]`. The compiler builds HIR and LIR from the source and writes a `.mll` file: an MLL container that carries kernels, entrypoints, buffers, schedules and metadata. The runtime loads that plan on CUDA, Metal, Vulkan, DirectML or WebGPU; where a backend has no device path yet, it runs a host fallback.
 
 ## Quick start
 
+Install the CLI:
+
 ```bash
-go install github.com/odvcencio/manta/cmd/manta@latest
+go install m31labs.dev/eos/cmd/eos@latest
 ```
 
-```manta
+On Linux, the default cgo build compiles the CUDA backend against the CUDA toolkit in `/usr/local/cuda`. Without the toolkit, install with `CGO_ENABLED=0 go install m31labs.dev/eos/cmd/eos@latest`; that binary has no CUDA backend (`eos backends` lists `cuda` as not compiled).
+
+Write `embed.eos`:
+
+```eos
 param token_embedding: f16[V, D] @weight("weights/token_embedding")
 param projection: f16[D, E] @weight("weights/projection")
 
@@ -39,30 +50,41 @@ pipeline embed(tokens: i32[T]) -> f16[T, E] {
 }
 ```
 
-```bash
-manta compile embed.manta embed.mll
-manta inspect embed.mll
-manta run embed.mll embed
-```
-
-Built-in demos:
+Compile, inspect and run it:
 
 ```bash
-manta demo tiny_embed
-manta demo tiny_decode
-manta demo tiny_score
-manta demo tiny_rerank
+eos compile embed.eos embed.mll
+eos inspect embed.mll
+eos run embed.mll embed
 ```
 
-## When NOT to use Manta
+`eos run` feeds stub inputs to the named entrypoint and prints the backend it used. It proves that the artifact loads and executes; it is not a real inference call.
 
-Do not use Manta for general-purpose GPU kernels that have no model or artifact boundary. Do not promise device execution on every backend; some backend surfaces may use host fallback until promoted kernels exist.
+Look inside the compiler output:
 
-Do not treat training scoreboards as product guarantees. Use the checked-in gates, metrics files, and docs for the exact candidate being discussed.
+```bash
+eos compile --bundle bundle/ embed.eos embed.mll
+eos graph --format dot embed.eos > graph.dot
+eos kernels --backend webgpu --out kernels/ embed.mll
+```
+
+Built-in demos: `eos demo tiny_embed`, `eos demo tiny_decode`, `eos demo tiny_score`, `eos demo tiny_rerank`, `eos demo tiny_select`.
+
+Run `eos` with no arguments to list every subcommand. Besides the compiler commands above, the CLI covers embedding (`eos embed`), reranking (`eos rerank`), model download (`eos pull`, `eos models`), serving (`eos serve`), training (`eos train-embed`) and evaluation (`eos eval-retrieval`).
+
+## When NOT to use Eos
+
+- General-purpose GPU kernels with no model or artifact boundary: write them for the target backend directly.
+- Promising device execution on a particular backend: some backends still run through the host fallback. Run `eos doctor` and `eos backends --json` on the target machine, and report the backend that `eos run` printed.
+- Quoting quality: training scoreboards are internal progress, not product guarantees. Cite the gate, metrics file and commit of the exact candidate under discussion.
+- Reading or writing the `.mll` container without compiling `.eos` source: use the `m31labs.dev/mll` module (see using-mll).
 
 ## Going deeper
 
-- Public source: [odvcencio/manta](https://github.com/odvcencio/manta)
-- `docs/production-embedding.md`: Read for production embedding candidate flow.
-- `docs/benchmarks.md`: Read for benchmark and scoreboard interpretation.
-- `docs/local-long-context-embedder-wedge.md`: Read for the local long-context embedding target.
+These paths are in the Eos repository ([odvcencio/eos](https://github.com/odvcencio/eos)):
+
+- `README.md`, section "Language": read for declarations, tensor types, `kv_cache`, and schedule hints.
+- `docs/inspection.md`: read before you use `--bundle`, `eos graph` or `eos kernels`.
+- `docs/production-embedding.md`: read for the production embedding candidate flow.
+- `docs/benchmarks.md`: read before you quote a benchmark or scoreboard.
+- `docs/local-long-context-embedder-wedge.md`: read for the long-context embedding target.

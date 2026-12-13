@@ -1,87 +1,49 @@
 ---
 name: using-gosx-ecosystem
 description: |
-  Use this skill when working with GoSX ecosystem packages outside the core
-  web framework: gosx-native, gosx-admin, gosx-cms, the optional gosx/editor
-  module, native iOS/Android generation, CMS block catalogs, admin block
-  editing, Markdown++ editor shells, or deciding whether a peripheral package
-  belongs in an app.
+  Covers the optional modules around core GoSX: gosx-native (SwiftUI and
+  Jetpack Compose source generated from `.gsx`), the `m31labs.dev/gosx/editor`
+  Markdown++ editor module, gosx-admin block catalogs and admin primitives,
+  and the CMS block packages that moved from gosx-cms to gosx-studio. Load it
+  when a task targets iOS or Android, mounts an in-app Markdown editor, builds
+  an admin block editor, or asks whether one of these modules belongs in an app.
 ---
 
-# Using The GoSX Ecosystem
+# Using the GoSX ecosystem
 
-## When to reach for GoSX ecosystem packages
+## When to reach for these modules
 
-Reach for the ecosystem packages when core GoSX primitives are not the whole job:
+Add a module only when the app needs its product surface. Routing, actions, islands, hubs, engines, and Scene3D are core GoSX and need none of them.
 
-- `gosx-native`: generate native iOS SwiftUI and Android Compose surfaces from GoSX/NIR.
-- `github.com/odvcencio/gosx/editor`: mount a Markdown++ editor shell inside a GoSX app.
-- `gosx-admin`: build typed admin surfaces, block editors, and reusable admin primitives.
-- `gosx-cms`: use opinionated CMS block catalogs and content patterns on top of `gosx-admin`.
+## What each module is
 
-Use core GoSX first for ordinary web routing, actions, islands, hubs, engines, and Scene3D. Add ecosystem packages only when the app needs their higher-level product surface.
-
-## What these packages are
-
-`gosx-native` is the mobile counterpart to GoSX. It lowers GoSX source through shared NIR and emits deterministic SwiftUI/Compose source, app support declarations, native route/data/action clients, and native Scene3D surfaces.
-
-`gosx/editor` is an optional module with its own `go.mod`. It renders a Markdown++ editor shell and serves browser assets for preview, autosave, outline, gallery, metadata, toolbar, text operations, and Markdown-oriented editing. It intentionally does not own Markdown++ rendering; apps import `mdpp` directly.
-
-`gosx-admin` is the generic admin layer. Its current public package is `blockstudio`, which defines sortable block catalogs, normalized persisted order, form view models, and an embedded browser runtime for block lists.
-
-`gosx-cms` is the opinionated CMS layer. It builds reusable CMS patterns on top of `gosx-admin`; its current public package is `blocks`, including a `HomeCatalog` block catalog.
+| Module | Import path | What it gives you | Check first |
+| --- | --- | --- | --- |
+| gosx-native | `m31labs.dev/gosx-native`, CLI `gsxnative` | Lowers `.gsx` through a shared NIR and emits SwiftUI and Compose source, app shells, and typed route, data, and action clients | Its README section "Production Readiness Gaps" (semantic lowering, provider auth adapters, store upload, Scene3D render parity) |
+| Editor | `m31labs.dev/gosx/editor`, a module with its own `go.mod` | A server-rendered Markdown++ editor shell plus browser assets for preview, autosave, outline, gallery, and stats | The app owns the preview endpoint and the Markdown++ renderer |
+| gosx-admin | `m31labs.dev/gosx-admin` | Generic admin primitives: `blockstudio` (block catalogs, persisted order, form models, a browser runtime) and newer packages such as `calendar` and `workbench` | Keep app-specific CMS schemas out of it |
+| CMS blocks | `m31labs.dev/gosx-studio/cms/...` | Opinionated content patterns, such as `cms/blocks.HomeCatalog`, built on gosx-admin | `m31labs.dev/gosx-cms` is frozen at its final tag v0.2.1 since 2026-07-06; its README maps each old path to the gosx-studio path |
 
 ## Quick start
 
-Use `gosx-native` for native source generation:
+Generate native sources without Xcode or Gradle, from a gosx-native checkout:
 
 ```bash
-go run ./cmd/gsxnative init /tmp/MyApp --name MyApp --module com.example.myapp
-cd /tmp/MyApp
+go install ./cmd/gsxnative     # puts gsxnative on PATH
+gsxnative init ../MyApp --name MyApp --module com.example.myapp
+cd ../MyApp
 gsxnative build all --codegen-only
 ```
 
-Mount the editor only in apps that need it:
+## When NOT to use
 
-```go
-app.Mount("/editor/", http.StripPrefix("/editor/", editor.AssetHandler()))
-
-ed := editor.New("post-editor", editor.Options{
-    Content:     post.Content,
-    Title:       post.Title,
-    FormAction:  ctx.ActionPath("update"),
-    AutoSaveURL: ctx.ActionPath("autosave"),
-    PreviewURL:  ctx.ActionPath("preview"),
-    CSRFToken:   token,
-})
-return ed.Render()
-```
-
-Use block catalogs through admin/CMS packages:
-
-```go
-catalog := blocks.HomeCatalog()
-enabled := blockstudio.Normalize(savedBlocks, catalog)
-formBlocks := blockstudio.FormBlocks(enabled, catalog, blockstudio.FormOptions{Prefix: "home"})
-_ = formBlocks
-```
-
-## When NOT to use ecosystem packages
-
-Do not use `gosx-native` for responsive web output. Use core GoSX web builds unless the target is native iOS or Android.
-
-Do not treat `gosx-native` as fully production-complete native app infrastructure yet. Source-owned declarations, typed codecs, auth/session plumbing, release packaging, and full native Scene3D parity are still active readiness gaps.
-
-Do not use `gosx/editor` as the Markdown++ renderer. Keep preview/render endpoints application-owned and import `github.com/odvcencio/mdpp` directly.
-
-Do not use `gosx-admin` or `gosx-cms` for one-off CRUD pages if a plain GoSX route plus actions is simpler.
-
-Do not put app-specific CMS schema into `gosx-admin`. `gosx-admin` owns generic admin primitives; `gosx-cms` owns opinionated content patterns.
+- Responsive web output: use core GoSX, not gosx-native.
+- One-off CRUD pages: a route plus actions is simpler than gosx-admin.
+- Markdown++ rendering: the editor module draws an editing shell, not rendered output. Render with GoSX's `content` package, or with mdpp directly when you need lower-level control.
+- Do not promise a production-ready native app until you have read the gosx-native readiness gaps.
 
 ## Going deeper
 
-- `gosx-native`: `gsxnative init`, `build`, `emit`, `check`, and `scene-conform`.
-- `gosx/editor`: `editor.New`, `Options`, `AssetHandler`, toolbar actions, textmodel operations, editor panels.
-- `gosx-admin/blockstudio`: `Definition`, `FieldDefinition`, `Normalize`, `InputsFromBlocks`, `FormBlocks`, `RuntimeHandler`.
-- `gosx-cms/blocks`: reusable CMS block catalogs, currently including `HomeCatalog`.
-- Public sources: [odvcencio/gosx](https://github.com/odvcencio/gosx), [odvcencio/gosx-native](https://github.com/odvcencio/gosx-native), [odvcencio/gosx-admin](https://github.com/odvcencio/gosx-admin), [odvcencio/gosx-cms](https://github.com/odvcencio/gosx-cms)
+- `references/examples.md`: read when mounting the editor, building block forms, or running the gsxnative dev loop.
+- gosx-native README: the full `gsxnative` command list (`init`, `build`, `emit`, `check`, `dev`, `devices`, `store-plan`, `scene-conform`).
+- The editor's `README.md` in the GoSX repo; the gosx-admin `README.md`; the gosx-cms `README.md` for the import-path map.
